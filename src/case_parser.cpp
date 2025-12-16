@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <sstream>
 #include <iomanip>
+#include <iostream>
 
 namespace fs = std::filesystem;
 
@@ -58,36 +59,50 @@ PatientInfo CaseParser::parsePatientInfo(const std::string& casePath) {
     info.doctor = "未知";
     info.equipment = "VET-2812R"; // 默认设备
     
-    // 查找患者信息文件
-    std::string infoFileName;
-    for (const auto& entry : fs::directory_iterator(casePath)) {
-        if (entry.is_regular_file()) {
-            std::string filename = entry.path().filename().string();
-            std::string lowerFilename = filename;
-            std::transform(lowerFilename.begin(), lowerFilename.end(), lowerFilename.begin(), ::tolower);
-            
-            // 查找可能的患者信息文件
-            if (lowerFilename.find("info") != std::string::npos || 
-                lowerFilename.find("patient") != std::string::npos ||
-                lowerFilename.find("病人") != std::string::npos ||
-                lowerFilename.find("基本信息") != std::string::npos) {
-                infoFileName = entry.path().string();
-                break;
-            }
+    // 首先检查是否存在 patient_info.json 文件
+    std::string infoFileName = casePath + "/patient_info.json";
+    
+    // 如果不存在，尝试生成一个
+    if (!fs::exists(infoFileName)) {
+        if (generatePatientInfoFile(casePath)) {
+            std::cout << "已生成患者信息文件: " << infoFileName << std::endl;
+        } else {
+            std::cout << "警告: 无法生成患者信息文件" << std::endl;
         }
     }
     
-    // 如果没有找到信息文件，尝试查找文本文件或JSON文件
-    if (infoFileName.empty()) {
+    // 检查是否还存在
+    if (!fs::exists(infoFileName)) {
+        // 如果仍然没有找到，尝试查找其他可能的信息文件
         for (const auto& entry : fs::directory_iterator(casePath)) {
             if (entry.is_regular_file()) {
                 std::string filename = entry.path().filename().string();
-                std::string ext = getFileExtension(filename);
-                std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+                std::string lowerFilename = filename;
+                std::transform(lowerFilename.begin(), lowerFilename.end(), lowerFilename.begin(), ::tolower);
                 
-                if (ext == ".txt" || ext == ".json") {
+                // 查找可能的患者信息文件
+                if (lowerFilename.find("info") != std::string::npos || 
+                    lowerFilename.find("patient") != std::string::npos ||
+                    lowerFilename.find("病人") != std::string::npos ||
+                    lowerFilename.find("基本信息") != std::string::npos) {
                     infoFileName = entry.path().string();
                     break;
+                }
+            }
+        }
+        
+        // 如果没有找到信息文件，尝试查找文本文件或JSON文件
+        if (infoFileName.empty()) {
+            for (const auto& entry : fs::directory_iterator(casePath)) {
+                if (entry.is_regular_file()) {
+                    std::string filename = entry.path().filename().string();
+                    std::string ext = getFileExtension(filename);
+                    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+                    
+                    if (ext == ".txt" || ext == ".json") {
+                        infoFileName = entry.path().string();
+                        break;
+                    }
                 }
             }
         }
@@ -244,43 +259,40 @@ std::vector<MediaItem> CaseParser::scanImageFiles(const std::string& casePath) {
 std::vector<MediaItem> CaseParser::scanImageFilesRecursive(const std::string& casePath, const std::string& basePath) {
     std::vector<MediaItem> images;
     
-    for (const auto& entry : fs::recursive_directory_iterator(casePath)) {
-        if (entry.is_regular_file()) {
-            std::string filename = entry.path().filename().string();
-            std::string ext = getFileExtension(filename);
-            
-            // 检查是否为支持的图片格式
-            if (std::find(m_imageExtensions.begin(), m_imageExtensions.end(), ext) != m_imageExtensions.end()) {
-                std::string parentDir = entry.path().parent_path().filename().string();
-                std::string fullPath = entry.path().string();
-                std::string relativePath = fs::relative(entry.path(), fs::path(casePath)).string();
-                
-                // 排除根级别的JPG文件（这些可能是重复的视频封面）
-                if (relativePath.find('/') == std::string::npos && (ext == ".jpg" || ext == ".jpeg")) {
-                    // 检查是否有对应的视频文件
-                    std::string baseName = filename.substr(0, filename.length() - ext.length());
-                    std::string aviPath = casePath + "/AVI/" + filename;
-                    if (fs::exists(aviPath)) {
-                        continue; // 跳过根级别的视频封面图片
+    // 新的目录结构：图片文件放在特定格式的目录中（jpg, png, bmp）
+    std::vector<std::string> imageDirs = {"jpg", "png", "bmp"};
+    
+    for (const auto& dirName : imageDirs) {
+        std::string imageDirPath = casePath + "/" + dirName;
+        
+        // 检查目录是否存在
+        if (fs::exists(imageDirPath) && fs::is_directory(imageDirPath)) {
+            // 扫描目录中的所有图片文件
+            for (const auto& entry : fs::directory_iterator(imageDirPath)) {
+                if (entry.is_regular_file()) {
+                    std::string filename = entry.path().filename().string();
+                    std::string ext = getFileExtension(filename);
+                    
+                    // 检查是否为支持的图片格式
+                    if (std::find(m_imageExtensions.begin(), m_imageExtensions.end(), ext) != m_imageExtensions.end()) {
+                        MediaItem item;
+                        // 计算相对路径
+                        std::string relPath = dirName + "/" + filename;
+                        item.path = relPath;
+                        item.name = filename;
+                        
+                        // 获取文件大小
+                        try {
+                            uintmax_t fileSize = fs::file_size(entry.path());
+                            item.size = formatFileSize(fileSize);
+                        } catch (...) {
+                            item.size = "未知";
+                        }
+                        
+                        item.format = ext.substr(1); // 去掉点号
+                        images.push_back(item);
                     }
                 }
-                
-                MediaItem item;
-                // 计算相对路径
-                std::string relPath = fs::relative(entry.path(), fs::path(basePath)).string();
-                item.path = relPath;
-                item.name = filename;
-                
-                // 获取文件大小
-                try {
-                    uintmax_t fileSize = fs::file_size(entry.path());
-                    item.size = formatFileSize(fileSize);
-                } catch (...) {
-                    item.size = "未知";
-                }
-                
-                item.format = ext.substr(1); // 去掉点号
-                images.push_back(item);
             }
         }
     }
@@ -334,29 +346,36 @@ std::vector<MediaItem> CaseParser::scanVideoFiles(const std::string& casePath) {
 std::vector<MediaItem> CaseParser::scanVideoFilesRecursive(const std::string& casePath, const std::string& basePath) {
     std::vector<MediaItem> videos;
     
-    for (const auto& entry : fs::recursive_directory_iterator(casePath)) {
-        if (entry.is_regular_file()) {
-            std::string filename = entry.path().filename().string();
-            std::string ext = getFileExtension(filename);
-            
-            // 检查是否为支持的视频格式
-            if (std::find(m_videoExtensions.begin(), m_videoExtensions.end(), ext) != m_videoExtensions.end()) {
-                MediaItem item;
-                // 计算相对路径
-                std::string relPath = fs::relative(entry.path(), fs::path(basePath)).string();
-                item.path = relPath;
-                item.name = filename;
+    // 新的目录结构：视频文件放在video目录中
+    std::string videoDirPath = casePath + "/video";
+    
+    // 检查目录是否存在
+    if (fs::exists(videoDirPath) && fs::is_directory(videoDirPath)) {
+        // 扫描目录中的所有视频文件
+        for (const auto& entry : fs::directory_iterator(videoDirPath)) {
+            if (entry.is_regular_file()) {
+                std::string filename = entry.path().filename().string();
+                std::string ext = getFileExtension(filename);
                 
-                // 获取文件大小
-                try {
-                    uintmax_t fileSize = fs::file_size(entry.path());
-                    item.size = formatFileSize(fileSize);
-                } catch (...) {
-                    item.size = "未知";
+                // 检查是否为支持的视频格式
+                if (std::find(m_videoExtensions.begin(), m_videoExtensions.end(), ext) != m_videoExtensions.end()) {
+                    MediaItem item;
+                    // 计算相对路径
+                    std::string relPath = "video/" + filename;
+                    item.path = relPath;
+                    item.name = filename;
+                    
+                    // 获取文件大小
+                    try {
+                        uintmax_t fileSize = fs::file_size(entry.path());
+                        item.size = formatFileSize(fileSize);
+                    } catch (...) {
+                        item.size = "未知";
+                    }
+                    
+                    item.format = ext.substr(1); // 去掉点号
+                    videos.push_back(item);
                 }
-                
-                item.format = ext.substr(1); // 去掉点号
-                videos.push_back(item);
             }
         }
     }
@@ -422,4 +441,65 @@ std::string CaseParser::getFileExtension(const std::string& filename) const {
     std::string ext = filename.substr(dotPos);
     std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
     return ext;
+}
+
+bool CaseParser::generatePatientInfoFile(const std::string& casePath) {
+    // 解析病例目录名，提取信息
+    fs::path caseDirPath(casePath);
+    std::string caseDirName = caseDirPath.filename().string();
+    std::string dateDirPath = caseDirPath.parent_path().string();
+    std::string dateDirName = caseDirPath.parent_path().filename().string();
+    
+    // 解析病例目录名
+    std::string time, patientId, equipment, caseIndex;
+    size_t pos1 = caseDirName.find('_');
+    if (pos1 != std::string::npos) {
+        time = caseDirName.substr(0, pos1);
+        
+        size_t pos2 = caseDirName.find('_', pos1 + 1);
+        if (pos2 != std::string::npos) {
+            patientId = caseDirName.substr(pos1 + 1, pos2 - pos1 - 1);
+            
+            size_t pos3 = caseDirName.find('_', pos2 + 1);
+            if (pos3 != std::string::npos) {
+                equipment = caseDirName.substr(pos2 + 1, pos3 - pos2 - 1);
+                caseIndex = caseDirName.substr(pos3 + 1);
+            }
+        }
+    }
+    
+    // 格式化日期
+    std::string formattedDate = dateDirName;
+    if (dateDirName.length() == 8) {
+        formattedDate = dateDirName.substr(0, 4) + "-" + dateDirName.substr(4, 2) + "-" + dateDirName.substr(6, 2);
+    }
+    
+    // 格式化时间
+    std::string formattedTime;
+    if (time.length() == 6) {
+        formattedTime = time.substr(0, 2) + ":" + time.substr(2, 2) + ":" + time.substr(4, 2);
+    }
+    
+    // 创建 JSON 内容
+    std::string jsonContent = "{\n";
+    jsonContent += "  \"病例编号\": \"" + caseDirName + "\",\n";
+    jsonContent += "  \"检查日期\": \"" + formattedDate + "\",\n";
+    jsonContent += "  \"检查时间\": \"" + formattedTime + "\",\n";
+    jsonContent += "  \"患者姓名\": \"测试患者\",\n";
+    jsonContent += "  \"性别\": \"未知\",\n";
+    jsonContent += "  \"年龄\": \"未知\",\n";
+    jsonContent += "  \"检查医生\": \"未知\",\n";
+    jsonContent += "  \"检查设备\": \"" + equipment + "\"\n";
+    jsonContent += "}\n";
+    
+    // 写入文件
+    std::string filePath = casePath + "/patient_info.json";
+    std::ofstream file(filePath);
+    if (file.is_open()) {
+        file << jsonContent;
+        file.close();
+        return true;
+    }
+    
+    return false;
 }

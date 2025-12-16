@@ -22,6 +22,9 @@ private:
     // 解析患者信息文件
     PatientInfo parsePatientInfo(const std::string& casePath);
     
+    // 生成患者信息文件
+    bool generatePatientInfoFile(const std::string& casePath);
+    
     // 扫描图片文件
     std::vector<MediaItem> scanImageFiles(const std::string& casePath);
     
