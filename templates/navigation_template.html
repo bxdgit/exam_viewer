@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>病例导航 - {{DATE}}</title>
+    <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>内窥镜检查病例导航</h1>
+            <p class="subtitle">{{DATE}} 病例列表</p>
+            <div class="nav-links">
+                <a href="../index.html">← 返回主页</a>
+            </div>
+        </header>
+        
+        <div class="main-content">
+            <main class="navigation-content">
+                <div class="case-grid">
+                    {{CASE_ITEMS}}
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <script src="../viewer_layered.js"></script>
+</body>
+</html>

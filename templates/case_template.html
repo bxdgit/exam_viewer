@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>病例详情 - {{CASE_TITLE}}</title>
+    <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>内窥镜检查病例详情</h1>
+            <p class="subtitle">{{CASE_TITLE}}</p>
+            <div class="nav-links">
+                <a href="../index.html">← 返回病例列表</a>
+            </div>
+        </header>
+        
+        <div class="main-content">
+            <main class="case-details-full">
+                <div id="caseDetails" class="case-details-container">
+                    <div class="case-info">
+                        <h2>{{CASE_TITLE}}</h2>
+                        <div class="patient-info">
+                            <h3>患者信息</h3>
+                            <div class="info-grid">
+                                <div><strong>患者姓名:</strong> {{PATIENT_NAME}}</div>
+                                <div><strong>性别:</strong> {{PATIENT_GENDER}}</div>
+                                <div><strong>年龄:</strong> {{PATIENT_AGE}}</div>
+                                <div><strong>检查日期:</strong> {{EXAM_DATE}}</div>
+                                <div><strong>检查时间:</strong> {{EXAM_TIME}}</div>
+                                <div><strong>检查医生:</strong> {{EXAM_DOCTOR}}</div>
+                                <div><strong>检查设备:</strong> {{EXAM_EQUIPMENT}}</div>
+                            </div>
+                        </div>
+                        
+                        {{IMAGES_SECTION}}
+                        
+                        {{VIDEOS_SECTION}}
+                        
+                        {{REPORT_SECTION}}
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <!-- 模态框 -->
+    <div id="modal" class="modal">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <div class="modal-content">
+            <img id="modalImage" src="" alt="">
+            <video id="modalVideo" controls>
+                <source src="" type="video/avi">
+                您的浏览器不支持视频播放。
+            </video>
+        </div>
+    </div>
+    
+    <script src="../../viewer_layered.js"></script>
+</body>
+</html>

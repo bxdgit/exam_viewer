@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>内窥镜检查病例预览器</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>内窥镜检查病例预览器</h1>
+            <p class="subtitle">选择日期查看病例</p>
+        </header>
+        
+        <div class="main-content">
+            <main class="main-navigation">
+                <div class="date-grid">
+                    {{DATE_ITEMS}}
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <script src="viewer_layered.js"></script>
+</body>
+</html>
