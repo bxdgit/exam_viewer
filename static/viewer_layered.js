@@ -9,18 +9,28 @@ function openImageModal(imageSrc) {
     const modalImage = document.getElementById('modalImage');
     const modalVideo = document.getElementById('modalVideo');
     
-    // 清除之前的错误信息
+    // 完全重置模态框状态
+    modalImage.src = imageSrc;
+    modalImage.style.display = 'block';
+    modalVideo.style.display = 'none';
+    modalVideo.src = ''; // 清空视频源
+    modalVideo.pause(); // 暂停视频
+    modalVideo.currentTime = 0; // 重置播放位置
+    modal.style.display = 'block';
+    currentModal = 'image';
+    
+    // 清除所有错误信息
     const existingError = modal.querySelector('.video-error-container');
     if (existingError) {
         existingError.remove();
     }
     
-    modalImage.src = imageSrc;
-    modalImage.style.display = 'block';
-    modalVideo.style.display = 'none';
-    modalVideo.src = ''; // 清空视频源
-    modal.style.display = 'block';
-    currentModal = 'image';
+    // 移除视频的所有事件监听器（通过克隆元素来重置）
+    const newVideo = modalVideo.cloneNode(true);
+    modalVideo.parentNode.replaceChild(newVideo, modalVideo);
+    
+    // 重新获取视频元素引用
+    const newModalVideo = document.getElementById('modalVideo');
     
     // 添加键盘事件监听
     document.addEventListener('keydown', handleKeyPress);
@@ -32,22 +42,33 @@ function openVideoModal(videoSrc) {
     const modalImage = document.getElementById('modalImage');
     const modalVideo = document.getElementById('modalVideo');
     
-    // 清除之前的错误信息
+    // 完全重置模态框状态
+    modalImage.src = '';
+    modalImage.style.display = 'none';
+    modalVideo.style.display = 'block';
+    modalVideo.src = videoSrc;
+    modalVideo.pause(); // 确保视频暂停
+    modalVideo.currentTime = 0; // 重置播放位置
+    modal.style.display = 'block';
+    currentModal = 'video';
+    
+    // 清除所有错误信息
     const existingError = modal.querySelector('.video-error-container');
     if (existingError) {
         existingError.remove();
     }
     
-    modalVideo.src = videoSrc;
-    modalVideo.style.display = 'block';
-    modalImage.style.display = 'none';
-    modal.style.display = 'block';
-    currentModal = 'video';
+    // 移除视频的所有事件监听器（通过克隆元素来重置）
+    const newVideo = modalVideo.cloneNode(true);
+    modalVideo.parentNode.replaceChild(newVideo, modalVideo);
+    
+    // 重新获取视频元素引用
+    const newModalVideo = document.getElementById('modalVideo');
     
     // 添加视频错误处理 - 只有真正无法播放时才显示错误
     let hasShownError = false;
     
-    modalVideo.addEventListener('error', function() {
+    newModalVideo.addEventListener('error', function() {
         if (!hasShownError) {
             console.warn('视频加载失败，可能是格式不支持或文件损坏');
             showVideoError();
@@ -56,13 +77,13 @@ function openVideoModal(videoSrc) {
     });
     
     // 监听视频加载状态
-    modalVideo.addEventListener('loadeddata', function() {
+    newModalVideo.addEventListener('loadeddata', function() {
         console.log('视频数据加载成功');
         hasShownError = false; // 重置错误状态
     });
     
     // 监听视频播放状态
-    modalVideo.addEventListener('play', function() {
+    newModalVideo.addEventListener('play', function() {
         console.log('视频开始播放');
         // 清除可能存在的错误信息
         const existingError = document.querySelector('.video-error-container');
@@ -72,7 +93,7 @@ function openVideoModal(videoSrc) {
     });
     
     // 尝试播放视频，但不自动显示错误
-    modalVideo.play().catch(function(error) {
+    newModalVideo.play().catch(function(error) {
         console.warn('视频自动播放失败:', error);
         // 不显示错误，让用户手动点击播放
         // 只有用户点击播放按钮后仍然失败才显示错误
