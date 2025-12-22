@@ -197,8 +197,8 @@ void ViewerGenerator::generateMainPage(const std::string& outputDir, const Dates
         dateItems += "    <h3>" + formattedDate + "</h3>\n";
         dateItems += "    <p>" + std::to_string(caseCount) + " 个病例</p>\n";
         dateItems += "    <div class=\"date-stats\">\n";
-        dateItems += "        <span>图片 " + std::to_string(totalImages) + " 张</span>\n";
-        dateItems += "        <span>视频 " + std::to_string(totalVideos) + " 个</span>\n";
+        dateItems += "        <span>📷 " + std::to_string(totalImages) + " 张图片</span>\n";
+        dateItems += "        <span>🎥 " + std::to_string(totalVideos) + " 个视频</span>\n";
         dateItems += "    </div>\n";
         dateItems += "</a>\n";
     }
@@ -241,11 +241,11 @@ void ViewerGenerator::generateDateNavigation(const std::string& outputDir,
         caseItems += "        " + patientName + " | " + patientGender + " | " + patientAge + "\n";
         caseItems += "    </div>\n";
         caseItems += "    <div class=\"case-stats\">\n";
-        caseItems += "        <span>图片 " + std::to_string(imageCount) + " 张</span>\n";
-        caseItems += "        <span>视频 " + std::to_string(videoCount) + " 个</span>\n";
+        caseItems += "        <span>📷 " + std::to_string(imageCount) + " 张图片</span>\n";
+        caseItems += "        <span>🎥 " + std::to_string(videoCount) + " 个视频</span>\n";
         
-        if (hasReport) {
-            caseItems += "        <span>报告</span>\n";
+        if (hasReport) { 
+            caseItems += "        <span>📋 报告</span>\n";
         }
         
         caseItems += "    </div>\n";
