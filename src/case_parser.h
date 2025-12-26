@@ -4,6 +4,7 @@
 #include <vector>
 #include <map>
 #include "types.h"
+#include "patient_record.h"
 
 class CaseParser {
 public:

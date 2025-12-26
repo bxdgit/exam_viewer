@@ -30,6 +30,7 @@ add_executable(exam_viewer_generator
     src/task_queue.cpp
     src/task_worker.cpp
     src/task_manager.cpp
+    src/patient_record.cpp
 )
 
 # 链接系统库（如果使用std::filesystem）

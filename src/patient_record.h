@@ -15,6 +15,14 @@ public:
     bool writeToFile(const std::string &filePath);
     bool readFromFile(const std::string &filePath);
     static bool fileExists(const std::string &filePath);
+    
+    // 提供公共访问方法
+    std::string getPatientId() const { return std::string(patient_id); }
+    std::string getPatientName() const { return std::string(patient_name); }
+    std::string getPatientSex() const { return std::string(patient_sex); }
+    int getExamAge() const { return exam_age; }
+    std::string getExamDate() const { return std::string(exam_date); }
+    std::string getProcedureDesc() const { return std::string(procedureStep_desc); }
 
 private:
     void encryptData(char *data, size_t size);

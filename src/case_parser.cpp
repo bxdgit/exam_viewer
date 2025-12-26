@@ -1,5 +1,6 @@
 #include "case_parser.h"
 #include "utils.h"
+#include "patient_record.h"
 #include <fstream>
 #include <filesystem>
 #include <algorithm>
@@ -57,9 +58,52 @@ PatientInfo CaseParser::parsePatientInfo(const std::string& casePath) {
     info.examDate = "未知";
     info.examTime = "未知";
     info.doctor = "未知";
-    info.equipment = "VET-2812R"; // 默认设备
+    info.equipment = "VET-6028R"; // 默认设备，根据实际病例目录名更新
     
-    // 首先检查是否存在 patient_info.json 文件
+    // 首先尝试读取新的pr.bin格式
+    PatientRecord record;
+    if (PatientRecord::fileExists(casePath)) {
+        if (record.readFromFile(casePath)) {
+            // 成功读取二进制文件，转换为PatientInfo结构
+            info.name = record.getPatientName();
+            info.gender = record.getPatientSex();
+            info.age = std::to_string(record.getExamAge());
+            
+            // 解析exam_date，格式为YYYYMMDDHHMMSS
+            std::string dateStr = record.getExamDate();
+            if (dateStr.length() >= 8) {
+                info.examDate = dateStr.substr(0, 4) + "-" + dateStr.substr(4, 2) + "-" + dateStr.substr(6, 2);
+                if (dateStr.length() >= 14) {
+                    info.examTime = dateStr.substr(8, 2) + ":" + dateStr.substr(10, 2) + ":" + dateStr.substr(12, 2);
+                }
+            }
+            
+            // 使用procedureStep_desc作为医生信息（如果没有其他来源）
+            std::string procedureDesc = record.getProcedureDesc();
+            if (!procedureDesc.empty()) {
+                info.doctor = procedureDesc;
+            }
+            
+            // 从病例目录名中提取设备信息
+            fs::path caseDirPath(casePath);
+            std::string caseDirName = caseDirPath.filename().string();
+            size_t equipmentPos = caseDirName.find("VET-");
+            if (equipmentPos != std::string::npos) {
+                size_t nextUnderscore = caseDirName.find('_', equipmentPos);
+                if (nextUnderscore != std::string::npos) {
+                    info.equipment = caseDirName.substr(equipmentPos, nextUnderscore - equipmentPos);
+                } else {
+                    info.equipment = caseDirName.substr(equipmentPos);
+                }
+            }
+            
+            return info; // 成功读取二进制文件，直接返回
+        } else {
+            std::cout << "警告: 无法读取pr.bin文件" << std::endl;
+        }
+    }
+    
+    // 如果没有pr.bin文件，尝试查找旧的patient_info.json文件
     std::string infoFileName = casePath + "/patient_info.json";
     
     // 如果不存在，尝试生成一个
@@ -256,7 +300,7 @@ std::vector<MediaItem> CaseParser::scanImageFiles(const std::string& casePath) {
     return images;
 }
 
-std::vector<MediaItem> CaseParser::scanImageFilesRecursive(const std::string& casePath, const std::string& basePath) {
+std::vector<MediaItem> CaseParser::scanImageFilesRecursive(const std::string& casePath, const std::string& /*basePath*/) {
     std::vector<MediaItem> images;
     
     // 新的目录结构：图片文件放在特定格式的目录中（jpg, png, bmp）
@@ -343,7 +387,7 @@ std::vector<MediaItem> CaseParser::scanVideoFiles(const std::string& casePath) {
     return videos;
 }
 
-std::vector<MediaItem> CaseParser::scanVideoFilesRecursive(const std::string& casePath, const std::string& basePath) {
+std::vector<MediaItem> CaseParser::scanVideoFilesRecursive(const std::string& casePath, const std::string& /*basePath*/) {
     std::vector<MediaItem> videos;
     
     // 新的目录结构：视频文件放在video目录中
