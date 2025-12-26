@@ -12,7 +12,7 @@ TaskManager& TaskManager::getInstance() {
     return instance;
 }
 
-void TaskManager::initialize(ViewerGenerator* generator, int workerCount, size_t queueSize) {
+void TaskManager::initialize(ViewerGenerator* generator, int workerCount, size_t queueSize, bool useTimeout) {
     std::lock_guard<std::mutex> lock(m_mutex);
     
     if (m_initialized) {
@@ -22,19 +22,21 @@ void TaskManager::initialize(ViewerGenerator* generator, int workerCount, size_t
     
     m_generator = generator;
     m_taskQueue = std::make_shared<TaskQueue>(queueSize);
+    m_useTimeout = useTimeout;
     m_totalSubmitted = 0;
     m_totalProcessed = 0;
     m_totalFailed = 0;
     
     // 创建工作线程
     for (int i = 0; i < workerCount; ++i) {
-        auto worker = std::make_unique<TaskWorker>(m_taskQueue, generator);
+        auto worker = std::make_unique<TaskWorker>(m_taskQueue, generator, useTimeout);
         worker->start();
         m_workers.push_back(std::move(worker));
     }
     
     m_initialized = true;
-    std::cout << "TaskManager initialized with " << workerCount << " workers" << std::endl;
+    std::cout << "TaskManager initialized with " << workerCount << " workers" 
+              << ", use timeout: " << (useTimeout ? "yes" : "no") << std::endl;
 }
 
 void TaskManager::shutdown() {
@@ -401,4 +403,24 @@ void TaskManager::setHighConcurrencyMode(int workerCount, size_t queueSize) {
     
     // 这些参数将在下一次 initialize() 调用时使用
     std::cout << "高并发模式参数已设置，将在下次初始化时生效" << std::endl;
+}
+
+// 设置是否使用超时版本的pop方法
+void TaskManager::setUseTimeout(bool useTimeout) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    
+    m_useTimeout = useTimeout;
+    
+    // 更新所有工作线程的配置
+    for (auto& worker : m_workers) {
+        worker->setUseTimeout(useTimeout);
+    }
+    
+    std::cout << "TaskManager use timeout set to: " << (useTimeout ? "yes" : "no") << std::endl;
+}
+
+// 获取当前是否使用超时版本
+bool TaskManager::getUseTimeout() const {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return m_useTimeout;
 }

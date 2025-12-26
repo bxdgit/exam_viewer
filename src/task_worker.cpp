@@ -4,8 +4,8 @@
 #include <chrono>
 #include <exception>
 
-TaskWorker::TaskWorker(std::shared_ptr<TaskQueue> queue, ViewerGenerator* generator)
-    : m_taskQueue(queue), m_generator(generator), m_running(false), m_stopRequested(false) {
+TaskWorker::TaskWorker(std::shared_ptr<TaskQueue> queue, ViewerGenerator* generator, bool useTimeout)
+    : m_taskQueue(queue), m_generator(generator), m_running(false), m_stopRequested(false), m_useTimeout(useTimeout) {
 }
 
 TaskWorker::~TaskWorker() {
@@ -27,6 +27,10 @@ void TaskWorker::stop() {
     }
     
     m_stopRequested = true;
+    
+    // 注意：如果使用waitAndPop（不带超时），TaskManager::shutdown()会先关闭队列
+    // 这会唤醒所有等待在waitAndPop()上的线程，使它们能够正常退出
+    // 因此这里不需要额外的唤醒逻辑
     
     if (m_thread && m_thread->joinable()) {
         m_thread->join();
@@ -50,6 +54,14 @@ void TaskWorker::setTaskHandler(TaskHandler handler) {
     // 目前使用默认处理器
 }
 
+void TaskWorker::setUseTimeout(bool useTimeout) {
+    m_useTimeout = useTimeout;
+}
+
+bool TaskWorker::getUseTimeout() const {
+    return m_useTimeout;
+}
+
 void TaskWorker::workerLoop() {
     logTask("Worker thread started", Task(TaskType::ADD_CASE));
     
@@ -57,8 +69,21 @@ void TaskWorker::workerLoop() {
         try {
             Task task(TaskType::ADD_CASE);
             
-            // 从队列获取任务，等待1秒
-            if (m_taskQueue->popTask(task, 1000)) {
+            // 从队列获取任务，根据配置选择带超时或不带超时的方法
+            bool taskAvailable;
+            if (m_useTimeout) {
+                // 使用带超时的方法（默认1秒超时）
+                taskAvailable = m_taskQueue->popTask(task, 1000);
+            } else {
+                // 使用不带超时的方法，无限期等待
+                taskAvailable = m_taskQueue->waitAndPop(task);
+                // 如果waitAndPop返回false，说明队列已关闭
+                if (!taskAvailable) {
+                    break;
+                }
+            }
+            
+            if (taskAvailable) {
                 // 检查是否是关闭信号
                 if (task.type == TaskType::SHUTDOWN) {
                     logTask("Received shutdown signal", task);

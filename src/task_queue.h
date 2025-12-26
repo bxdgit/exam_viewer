@@ -42,6 +42,9 @@ public:
     // 从队列获取任务（消费者接口）
     bool popTask(Task& task, int timeoutMs = 1000);
     
+    // 从队列获取任务（消费者接口，不带超时，无限期等待）
+    bool waitAndPop(Task& task);
+    
     // 获取队列大小
     size_t size() const;
     

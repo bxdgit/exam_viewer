@@ -17,7 +17,7 @@ public:
     static TaskManager& getInstance();
     
     // 初始化任务管理器
-    void initialize(ViewerGenerator* generator, int workerCount = 2, size_t queueSize = 100);
+    void initialize(ViewerGenerator* generator, int workerCount = 2, size_t queueSize = 100, bool useTimeout = true);
     
     // 关闭任务管理器
     void shutdown();
@@ -79,6 +79,12 @@ public:
     
     // 设置高并发模式参数
     void setHighConcurrencyMode(int workerCount, size_t queueSize);
+    
+    // 设置是否使用超时版本的pop方法
+    void setUseTimeout(bool useTimeout);
+    
+    // 获取当前是否使用超时版本
+    bool getUseTimeout() const;
 
 private:
     TaskManager() = default;
@@ -93,6 +99,7 @@ private:
     ViewerGenerator* m_generator;
     bool m_initialized;
     mutable std::mutex m_mutex;
+    bool m_useTimeout;  // 是否使用带超时的pop方法
     
     // 统计信息
     size_t m_totalSubmitted;

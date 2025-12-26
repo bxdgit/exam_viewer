@@ -16,7 +16,7 @@ public:
     // 任务处理函数类型
     using TaskHandler = std::function<TaskResult(const Task&)>;
     
-    TaskWorker(std::shared_ptr<TaskQueue> queue, ViewerGenerator* generator);
+    TaskWorker(std::shared_ptr<TaskQueue> queue, ViewerGenerator* generator, bool useTimeout = true);
     ~TaskWorker();
     
     // 启动工作线程
@@ -33,6 +33,12 @@ public:
     
     // 设置任务处理器
     void setTaskHandler(TaskHandler handler);
+    
+    // 设置是否使用超时版本（true: 使用popTask带超时, false: 使用waitAndPop无限期等待）
+    void setUseTimeout(bool useTimeout);
+    
+    // 检查是否使用超时版本
+    bool getUseTimeout() const;
 
 private:
     std::shared_ptr<TaskQueue> m_taskQueue;
@@ -40,6 +46,7 @@ private:
     std::unique_ptr<std::thread> m_thread;
     std::atomic<bool> m_running;
     std::atomic<bool> m_stopRequested;
+    bool m_useTimeout;  // 是否使用带超时的pop方法
     
     // 线程主函数
     void workerLoop();

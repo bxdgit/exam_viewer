@@ -62,6 +62,34 @@ bool TaskQueue::popTask(Task& task, int timeoutMs) {
     return true;
 }
 
+bool TaskQueue::waitAndPop(Task& task) {
+    std::unique_lock<std::mutex> lock(m_mutex);
+    
+    // 无限期等待，直到队列非空或关闭
+    m_notEmpty.wait(lock, [this] {
+        return m_shutdown || !m_tasks.empty();
+    });
+    
+    // 如果队列已关闭且为空，返回false
+    if (m_shutdown && m_tasks.empty()) {
+        return false;
+    }
+    
+    // 获取任务
+    task = m_tasks.front();
+    m_tasks.pop();
+    
+    // 通知生产者队列非满
+    m_notFull.notify_one();
+    
+    // 如果队列变空，通知可能在等待的线程
+    if (m_tasks.empty()) {
+        m_empty.notify_all();
+    }
+    
+    return true;
+}
+
 size_t TaskQueue::size() const {
     std::lock_guard<std::mutex> lock(m_mutex);
     return m_tasks.size();
