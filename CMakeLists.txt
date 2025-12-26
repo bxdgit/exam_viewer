@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
 project(exam_viewer_cpp VERSION 1.0.0 LANGUAGES CXX)
 
+#cmake build type
+set(CMAKE_BUILD_TYPE Debug)
+
 # 设置C++标准
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,6 +27,9 @@ add_executable(exam_viewer_generator
     src/case_parser.cpp
     src/template_engine.cpp
     src/utils.cpp
+    src/task_queue.cpp
+    src/task_worker.cpp
+    src/task_manager.cpp
 )
 
 # 链接系统库（如果使用std::filesystem）

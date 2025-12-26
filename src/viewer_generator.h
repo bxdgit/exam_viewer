@@ -23,6 +23,11 @@ public:
     
     // 添加单个病例
     void addSingleCase(const std::string& caseDirPath);
+    
+    // 任务管理器接口 - 用于并发处理
+    void updateCase(const std::string& caseDirPath);
+    void updateDateNavigationPage(const std::string& dateDir);
+    void updateMainNavigationPage(const std::string& outputDir = "ExamImages");
 
 private:
     std::unique_ptr<CaseParser> m_parser;

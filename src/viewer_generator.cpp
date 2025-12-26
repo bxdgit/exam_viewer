@@ -14,9 +14,18 @@ ViewerGenerator::ViewerGenerator() {
     m_parser = std::make_unique<CaseParser>();
     m_templateEngine = std::make_unique<TemplateEngine>();
     
-    // 获取项目根目录，向上查找两层级
+    // 获取项目根目录
     std::string currentPath = fs::current_path().string();
-    m_projectRoot = fs::path(currentPath).parent_path().string();
+    
+    // 如果当前在build目录，则使用父目录
+    if (currentPath.find("/build") != std::string::npos) {
+        m_projectRoot = fs::path(currentPath).parent_path().string();
+    } else {
+        // 否则使用当前目录
+        m_projectRoot = currentPath;
+    }
+    
+    std::cout << "项目根目录: " << m_projectRoot << std::endl;
 }
 
 ViewerGenerator::~ViewerGenerator() = default;
@@ -91,6 +100,7 @@ void ViewerGenerator::addSingleCase(const std::string& caseDirPath) {
     }
     
     std::cout << "已解析病例信息: " << caseInfo.title << std::endl;
+    std::cout << "已解析病例id:" << caseInfo.id << std::endl;
     
     // 生成病例详情页面
     generateCaseDetailPage(examRootDir, dateDir, caseInfo);
@@ -335,6 +345,10 @@ void ViewerGenerator::updateDateNavigation(const std::string& outputDir, const s
             }
         }
     }
+
+    for(const auto& caseInfo : casesInfo){
+        std::cout << "case id:" << caseInfo.id << std::endl;
+    }
     
     if (casesInfo.empty()) {
         std::cout << "警告: 日期目录 " << dateDir << " 中没有找到有效病例" << std::endl;
@@ -463,4 +477,110 @@ bool ViewerGenerator::parsePath(const std::string& fullPath,
     rootDir = path.string();
     
     return !caseDir.empty() && !dateDir.empty() && !rootDir.empty();
+}
+
+void ViewerGenerator::updateCase(const std::string& caseDirPath) {
+    std::cout << "更新病例: " << caseDirPath << std::endl;
+    
+    try {
+        // 解析路径
+        std::string caseDir, dateDir, rootDir;
+        if (!parsePath(caseDirPath, caseDir, dateDir, rootDir)) {
+            std::cerr << "错误: 无法解析路径: " << caseDirPath << std::endl;
+            return;
+        }
+        
+        // 解析病例信息
+        CaseInfo caseInfo = m_parser->parseCase(caseDir, dateDir, caseDirPath);
+        
+        // 生成病例详情页面
+        generateCaseDetailPage(rootDir, dateDir, caseInfo);
+        
+        std::cout << "病例更新成功: " << caseDirPath << std::endl;
+        
+    } catch (const std::exception& e) {
+        std::cerr << "更新病例失败: " << caseDirPath << " - " << e.what() << std::endl;
+        throw; // 重新抛出异常以便任务管理器处理
+    }
+}
+
+void ViewerGenerator::updateDateNavigationPage(const std::string& dateDir) {
+    std::cout << "更新日期导航页面: " << dateDir << std::endl;
+    
+    try {
+        // 解析路径
+        std::string dateName = fs::path(dateDir).filename().string();
+        std::string rootDir = fs::path(dateDir).parent_path().string();
+        
+        // 扫描该日期的所有病例
+        CasesInfoList casesInfo;
+        for (const auto& caseEntry : fs::directory_iterator(dateDir)) {
+            if (caseEntry.is_directory()) {
+                try {
+                    std::string caseName = caseEntry.path().filename().string();
+                    CaseInfo caseInfo = m_parser->parseCase(caseName, dateName, caseEntry.path().string());
+                    casesInfo.push_back(caseInfo);
+                } catch (const std::exception& e) {
+                    std::cerr << "跳过无法解析的病例: " << caseEntry.path().string() 
+                              << " - " << e.what() << std::endl;
+                }
+            }
+        }
+        
+        // 生成日期导航页面
+        generateDateNavigation(rootDir, dateName, casesInfo);
+        
+        std::cout << "日期导航页面更新成功: " << dateDir << std::endl;
+        
+    } catch (const std::exception& e) {
+        std::cerr << "更新日期导航页面失败: " << dateDir << " - " << e.what() << std::endl;
+        throw; // 重新抛出异常以便任务管理器处理
+    }
+}
+
+void ViewerGenerator::updateMainNavigationPage(const std::string& outputDir) {
+    std::cout << "更新主导航页面" << std::endl;
+    
+    try {
+        // 扫描根目录结构
+        DatesInfoMap datesInfo;
+        
+        if (fs::exists(outputDir)) {
+            for (const auto& dateEntry : fs::directory_iterator(outputDir)) {
+                if (dateEntry.is_directory() && isValidDateDirectory(dateEntry.path().filename().string())) {
+                    std::string dateDir = dateEntry.path().filename().string();
+                    CasesInfoList casesInfo;
+                    
+                    // 扫描该日期的所有病例
+                    for (const auto& caseEntry : fs::directory_iterator(dateEntry.path())) {
+                        if (caseEntry.is_directory()) {
+                            try {
+                                std::string caseName = caseEntry.path().filename().string();
+                                CaseInfo caseInfo = m_parser->parseCase(caseName, dateDir, caseEntry.path().string());
+                                casesInfo.push_back(caseInfo);
+                            } catch (const std::exception& e) {
+                                std::cerr << "跳过无法解析的病例: " << caseEntry.path().string() 
+                                          << " - " << e.what() << std::endl;
+                            }
+                        }
+                    }
+                    
+                    datesInfo[dateDir] = casesInfo;
+                }
+            }
+        }
+        
+        // 生成主页面
+        generateMainPage(outputDir, datesInfo);
+        
+        // 复制静态文件（如果不存在）
+        copyStaticFiles(outputDir);
+        std::cout << "已复制静态文件" << std::endl;
+        
+        std::cout << "主导航页面更新成功" << std::endl;
+        
+    } catch (const std::exception& e) {
+        std::cerr << "更新主导航页面失败: " << e.what() << std::endl;
+        throw; // 重新抛出异常以便任务管理器处理
+    }
 }
